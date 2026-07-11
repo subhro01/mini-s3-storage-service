@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mini-s3-janitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mini-s3-janitor
+  template:
+    metadata:
+      labels:
+        app: mini-s3-janitor
+    spec:
+      containers:
+        - name: worker
+          image: mini-s3-storage-janitor:latest
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: mini-s3-secrets
+                  key: database-url
+            - name: BLOB_ROOT
+              value: /var/lib/minis3/blobs
+          volumeMounts:
+            - name: blob-storage
+              mountPath: /var/lib/minis3/blobs
+      volumes:
+        - name: blob-storage
+          persistentVolumeClaim:
+            claimName: mini-s3-blob-storage
+

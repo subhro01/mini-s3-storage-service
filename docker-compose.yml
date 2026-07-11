@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: minis3
+      POSTGRES_USER: minis3
+      POSTGRES_PASSWORD: minis3
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./services/api/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minis3 -d minis3"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://minis3:minis3@postgres:5432/minis3
+      BLOB_ROOT: /var/lib/minis3/blobs
+      MAX_CHUNK_BYTES: 16777216
+    ports:
+      - "8081:8081"
+    volumes:
+      - blob-data:/var/lib/minis3/blobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  janitor-worker:
+    build:
+      context: .
+      dockerfile: services/janitor-worker/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://minis3:minis3@postgres:5432/minis3
+      BLOB_ROOT: /var/lib/minis3/blobs
+      SWEEP_INTERVAL_SECONDS: 60
+    volumes:
+      - blob-data:/var/lib/minis3/blobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pg-data:
+  blob-data:
+
